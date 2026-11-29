@@ -1,0 +1,24 @@
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+BASE_DIR = Path(__file__).resolve().parent
+SOURCE = BASE_DIR / "original.png"
+OUTPUT = BASE_DIR / "rgb_python.png"
+
+
+def main() -> None:
+    with Image.open(SOURCE) as img:
+        rgb = img.convert("RGB")
+
+    rgb.save(OUTPUT)
+    print(f"Saved: {OUTPUT}")
+    print(f"Mode: {rgb.mode}, Size: {rgb.width} x {rgb.height}")
+
+    if "--no-show" not in sys.argv:
+        rgb.show(title="RGB - Python")
+
+
+if __name__ == "__main__":
+    main()

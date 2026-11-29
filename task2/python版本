@@ -1,0 +1,28 @@
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+BASE_DIR = Path(__file__).resolve().parent
+SOURCE = Path(r"C:\Users\alpaca\Desktop\原始图.png")
+OUTPUT = BASE_DIR / "gray_python.png"
+
+
+def main() -> None:
+    if not SOURCE.exists():
+        raise FileNotFoundError(f"找不到输入图片: {SOURCE}")
+
+    with Image.open(SOURCE) as img:
+        gray = img.convert("L")
+        gray.save(OUTPUT)
+
+    print(f"输入: {SOURCE}")
+    print(f"输出: {OUTPUT}")
+    print(f"尺寸: {gray.width} x {gray.height}, 模式: {gray.mode}")
+
+    if "--no-show" not in sys.argv:
+        gray.show(title="Grayscale - Python")
+
+
+if __name__ == "__main__":
+    main()

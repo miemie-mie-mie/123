@@ -1,0 +1,138 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+#include <gdiplus.h>
+#include <shellapi.h>
+
+#include <cstring>
+#include <iostream>
+#include <vector>
+
+#pragma comment(lib, "gdiplus.lib")
+#pragma comment(lib, "shell32.lib")
+
+using namespace Gdiplus;
+
+static std::vector<unsigned char> Erode(
+    const std::vector<unsigned char>& source, int width, int height, int radius) {
+    std::vector<unsigned char> result(width * height, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            bool keep = true;
+            for (int dy = -radius; dy <= radius && keep; ++dy) {
+                for (int dx = -radius; dx <= radius; ++dx) {
+                    const int nx = x + dx;
+                    const int ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height ||
+                        !source[ny * width + nx]) {
+                        keep = false;
+                        break;
+                    }
+                }
+            }
+            result[y * width + x] = keep ? 1 : 0;
+        }
+    }
+    return result;
+}
+
+static std::vector<unsigned char> Dilate(
+    const std::vector<unsigned char>& source, int width, int height, int radius) {
+    std::vector<unsigned char> result(width * height, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            bool found = false;
+            for (int dy = -radius; dy <= radius && !found; ++dy) {
+                for (int dx = -radius; dx <= radius; ++dx) {
+                    const int nx = x + dx;
+                    const int ny = y + dy;
+                    if (nx >= 0 && ny >= 0 && nx < width && ny < height &&
+                        source[ny * width + nx]) {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            result[y * width + x] = found ? 1 : 0;
+        }
+    }
+    return result;
+}
+
+static int DrawRedOutline() {
+    Bitmap source(L"original.png");
+    if (source.GetLastStatus() != Ok) {
+        std::cout << "Cannot open original.png\n";
+        return 1;
+    }
+
+    const int width = static_cast<int>(source.GetWidth());
+    const int height = static_cast<int>(source.GetHeight());
+    Bitmap output(width, height, PixelFormat32bppARGB);
+    if (output.GetLastStatus() != Ok) {
+        std::cout << "Cannot create output image\n";
+        return 1;
+    }
+
+    std::vector<unsigned char> mask(width * height, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            Color c;
+            source.GetPixel(x, y, &c);
+            const int gray =
+                (299 * c.GetR() + 587 * c.GetG() + 114 * c.GetB() + 500) /
+                1000;
+            mask[y * width + x] = (y >= 145 && gray < 190) ? 1 : 0;
+            output.SetPixel(x, y, Color(255, c.GetR(), c.GetG(), c.GetB()));
+        }
+    }
+
+    const auto opened =
+        Dilate(Erode(mask, width, height, 3), width, height, 3);
+    const auto outer = Dilate(opened, width, height, 6);
+    const auto inner = Dilate(opened, width, height, 2);
+
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const int index = y * width + x;
+            if (outer[index] && !inner[index]) {
+                output.SetPixel(x, y, Color(255, 255, 0, 0));
+            }
+        }
+    }
+
+    const CLSID png = {0x557CF406,
+                       0x1A04,
+                       0x11D3,
+                       {0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E}};
+
+    if (output.Save(L"redline_cpp.png", &png, nullptr) != Ok) {
+        std::cout << "Cannot save redline_cpp.png\n";
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char* argv[]) {
+    GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    if (GdiplusStartup(&token, &input, nullptr) != Ok) {
+        return 1;
+    }
+
+    const int result = DrawRedOutline();
+    GdiplusShutdown(token);
+
+    if (result != 0) {
+        return result;
+    }
+
+    if (argc < 2 || strcmp(argv[1], "--no-show") != 0) {
+        ShellExecuteW(nullptr, L"open", L"redline_cpp.png", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    }
+
+    return 0;
+}

@@ -1,0 +1,31 @@
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+BASE_DIR = Path(__file__).resolve().parent
+SOURCE = BASE_DIR / "original.png"
+OUTPUT = BASE_DIR / "rotate_python.png"
+
+
+def main() -> None:
+    with Image.open(SOURCE) as img:
+        source = img.convert("RGB")
+
+    rotated = source.rotate(
+        45,
+        resample=Image.Resampling.BICUBIC,
+        expand=True,
+        fillcolor=(255, 255, 255),
+    )
+    rotated.save(OUTPUT)
+
+    print(f"Saved: {OUTPUT}")
+    print(f"Size: {rotated.width} x {rotated.height}")
+
+    if "--no-show" not in sys.argv:
+        rotated.show(title="Rotate Left 45 - Python")
+
+
+if __name__ == "__main__":
+    main()

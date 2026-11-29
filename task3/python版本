@@ -1,0 +1,44 @@
+from pathlib import Path
+import sys
+
+from PIL import Image
+
+BASE_DIR = Path(__file__).resolve().parent
+SOURCE = BASE_DIR / "original.png"
+OUTPUT = BASE_DIR / "black_python.png"
+
+
+def main() -> None:
+    with Image.open(SOURCE) as img:
+        source = img.convert("RGB")
+
+    output = Image.new("RGB", source.size)
+    src = source.load()
+    dst = output.load()
+
+    for y in range(source.height):
+        for x in range(source.width):
+            r, g, b = src[x, y]
+            m = min(r, g, b)
+
+            if m >= 238:
+                dst[x, y] = (0, 0, 0)
+            elif m <= 190:
+                dst[x, y] = (r, g, b)
+            else:
+                t = ((238 - m) * 255 + 24) // 48
+                dst[x, y] = (
+                    (r * t + 127) // 255,
+                    (g * t + 127) // 255,
+                    (b * t + 127) // 255,
+                )
+
+    output.save(OUTPUT)
+    print(f"Saved: {OUTPUT}")
+
+    if "--no-show" not in sys.argv:
+        output.show(title="Black Background - Python")
+
+
+if __name__ == "__main__":
+    main()

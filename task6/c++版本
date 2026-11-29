@@ -1,0 +1,93 @@
+#include <cmath>
+#include <cstring>
+#include <iostream>
+
+#pragma comment(lib, "gdiplus.lib")
+#pragma comment(lib, "shell32.lib")
+
+using namespace Gdiplus;
+
+static int RotateLeft45() {
+    Bitmap source(L"original.png");
+    if (source.GetLastStatus() != Ok) {
+        std::cout << "Cannot open original.png\n";
+        return 1;
+    }
+
+    const int width = static_cast<int>(source.GetWidth());
+    const int height = static_cast<int>(source.GetHeight());
+    const double angle = 45.0 * 3.14159265358979323846 / 180.0;
+    const double c = std::cos(angle);
+    const double s = std::sin(angle);
+    const double cx = width / 2.0;
+    const double cy = height / 2.0;
+
+    double minX = 1e30;
+    double maxX = -1e30;
+    double minY = 1e30;
+    double maxY = -1e30;
+    const int px[4] = {0, width, width, 0};
+    const int py[4] = {0, 0, height, height};
+
+    for (int i = 0; i < 4; ++i) {
+        const double dx = px[i] - cx;
+        const double dy = py[i] - cy;
+        const double x = cx + dx * c - dy * s;
+        const double y = cy + dx * s + dy * c;
+        minX = x < minX ? x : minX;
+        maxX = x > maxX ? x : maxX;
+        minY = y < minY ? y : minY;
+        maxY = y > maxY ? y : maxY;
+    }
+
+    const int outW = static_cast<int>(std::ceil(maxX) - std::floor(minX));
+    const int outH = static_cast<int>(std::ceil(maxY) - std::floor(minY));
+
+    Bitmap output(outW, outH, PixelFormat32bppARGB);
+    if (output.GetLastStatus() != Ok) {
+        std::cout << "Cannot create output image\n";
+        return 1;
+    }
+
+    Graphics graphics(&output);
+    graphics.Clear(Color(255, 255, 255, 255));
+    graphics.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+    graphics.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+    graphics.TranslateTransform(outW / 2.0f, outH / 2.0f);
+    graphics.RotateTransform(-45.0f);
+    graphics.DrawImage(&source, -width / 2.0f, -height / 2.0f,
+                       static_cast<REAL>(width), static_cast<REAL>(height));
+
+    const CLSID png = {0x557CF406,
+                       0x1A04,
+                       0x11D3,
+                       {0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E}};
+
+    if (output.Save(L"rotate_cpp.png", &png, nullptr) != Ok) {
+        std::cout << "Cannot save rotate_cpp.png\n";
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char* argv[]) {
+    GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    if (GdiplusStartup(&token, &input, nullptr) != Ok) {
+        return 1;
+    }
+
+    const int result = RotateLeft45();
+    GdiplusShutdown(token);
+
+    if (result != 0) {
+        return result;
+    }
+
+    if (argc < 2 || strcmp(argv[1], "--no-show") != 0) {
+        ShellExecuteW(nullptr, L"open", L"rotate_cpp.png", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    }
+
+    return 0;
+}

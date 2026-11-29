@@ -1,0 +1,70 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+#include <gdiplus.h>
+#include <shellapi.h>
+
+#include <cstring>
+#include <iostream>
+
+#pragma comment(lib, "gdiplus.lib")
+#pragma comment(lib, "shell32.lib")
+
+using namespace Gdiplus;
+
+static int ConvertToRgb() {
+    Bitmap source(L"original.png");
+    if (source.GetLastStatus() != Ok) {
+        std::cout << "Cannot open original.png\n";
+        return 1;
+    }
+
+    const UINT width = source.GetWidth();
+    const UINT height = source.GetHeight();
+    Bitmap output(width, height, PixelFormat24bppRGB);
+    if (output.GetLastStatus() != Ok) {
+        std::cout << "Cannot create output image\n";
+        return 1;
+    }
+
+    Graphics graphics(&output);
+    if (graphics.DrawImage(&source, 0, 0, width, height) != Ok) {
+        std::cout << "Cannot convert image to RGB\n";
+        return 1;
+    }
+
+    const CLSID png = {0x557CF406,
+                       0x1A04,
+                       0x11D3,
+                       {0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E}};
+
+    if (output.Save(L"rgb_cpp.png", &png, nullptr) != Ok) {
+        std::cout << "Cannot save rgb_cpp.png\n";
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char* argv[]) {
+    GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    if (GdiplusStartup(&token, &input, nullptr) != Ok) {
+        return 1;
+    }
+
+    const int result = ConvertToRgb();
+    GdiplusShutdown(token);
+
+    if (result != 0) {
+        return result;
+    }
+
+    if (argc < 2 || strcmp(argv[1], "--no-show") != 0) {
+        ShellExecuteW(nullptr, L"open", L"rgb_cpp.png", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    }
+
+    return 0;
+}

@@ -1,0 +1,35 @@
+from pathlib import Path
+import sys
+
+from PIL import Image, ImageChops, ImageFilter
+
+BASE_DIR = Path(__file__).resolve().parent
+SOURCE = BASE_DIR / "original.png"
+OUTPUT = BASE_DIR / "redline_python.png"
+
+
+def main() -> None:
+    with Image.open(SOURCE) as img:
+        base = img.convert("RGB")
+
+    mask = base.convert("L").point(lambda value: 255 if value < 190 else 0)
+    mask.paste(0, (0, 0, base.width, 145))
+
+    opened = mask.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.MaxFilter(7))
+    outer = opened.filter(ImageFilter.MaxFilter(13))
+    inner = opened.filter(ImageFilter.MaxFilter(5))
+    ring = ImageChops.subtract(outer, inner)
+
+    output = base.copy()
+    output.paste(Image.new("RGB", base.size, (255, 0, 0)), mask=ring)
+    output.save(OUTPUT)
+
+    print(f"Saved: {OUTPUT}")
+    print(f"Mode: {output.mode}, Size: {output.width} x {output.height}")
+
+    if "--no-show" not in sys.argv:
+        output.show(title="Red Outline - Python")
+
+
+if __name__ == "__main__":
+    main()
